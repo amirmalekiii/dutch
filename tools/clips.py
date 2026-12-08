@@ -19,6 +19,8 @@ def plan(ch, kind, prefix, name, pick=lambda i: i, keep=lambda i: True):
     if not os.path.exists(p):
         return
     d = json.load(open(p))
+    for key in [x for x in index if x.startswith(f'{ch}/{kind}/')]:
+        del index[key]   # drop stale entries from an earlier cut
     src = os.path.join(SRC, d['audio'])
     res = d['result']
     spans = [(r['start'], r['end']) if r else None for r in res]
@@ -36,9 +38,9 @@ def plan(ch, kind, prefix, name, pick=lambda i: i, keep=lambda i: True):
         parts = r.get('parts') or []
         if len(parts) > 1 and any(parts[q + 1][0] - parts[q][1] > 1.2 for q in range(len(parts) - 1)):
             # chunked long sentence (pause version): join the speech parts with short gaps
-            spans = [(max(0, a - 0.08), b + 0.12) for a, b in parts]
-            jobs.append((src, spans, None, os.path.join(OUT, cid + '.mp3')))
-            index[f'{ch}/{kind}/{k}'] = {'id': cid, 'dur': round(sum(b - a for a, b in spans) + 0.35 * (len(spans) - 1), 2)}
+            pspans = [(max(0, a - 0.08), b + 0.12) for a, b in parts]
+            jobs.append((src, pspans, None, os.path.join(OUT, cid + '.mp3')))
+            index[f'{ch}/{kind}/{k}'] = {'id': cid, 'dur': round(sum(b - a for a, b in pspans) + 0.35 * (len(pspans) - 1), 2)}
             continue
         jobs.append((src, max(0, start), end, os.path.join(OUT, cid + '.mp3')))
         index[f'{ch}/{kind}/{k}'] = {'id': cid, 'dur': round(end - start, 2)}

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import hashes
 
 SRC, WORK, CONTENT, APP, DIST = sys.argv[1:6]
 CHAPTERS = [int(c) for c in sys.argv[6:]]
-APP_VERSION = '1.2.0'
+APP_VERSION = '1.3.0'
 TITLES = {1: ('In de cursus Nederlands', 'In the Dutch course'), 2: ('In de kantine', 'In the canteen'),
           3: ('In het café', 'In the café'), 4: ('Op straat', 'In the street'), 5: ('Op de markt', 'At the market'),
           6: ('In een restaurant', 'In a restaurant'), 7: ('In een kledingwinkel', 'In a clothes shop'),

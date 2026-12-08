@@ -12,9 +12,18 @@ os.makedirs(OUT, exist_ok=True)
 raw = json.load(open(RAW))
 
 
+KINDS = set(filter(None, os.environ.get('KINDS', '').split(',')))
+
+
 def run(name, audio_rel, sentences, optional=(), min_sil=1.0):
-    if not audio_rel or not sentences:
+    if not audio_rel or not sentences or (KINDS and name.split('_', 1)[1] not in KINDS):
         return
+    out = os.path.join(OUT, name + '.json')
+    if os.path.exists(out) and not os.environ.get('FORCE'):
+        old = json.load(open(out))
+        if old['audio'] == audio_rel and old['sentences'] == sentences:
+            print(f'{name}: unchanged, skipped')
+            return
     t0 = time.time()
     res, segs, texts = align(os.path.join(SRC, audio_rel), sentences, set(optional), -35, min_sil,
                              pauses='pauzes' in audio_rel)
@@ -37,10 +46,12 @@ def run(name, audio_rel, sentences, optional=(), min_sil=1.0):
 for n in sys.argv[4:]:
     ch = raw[n]
     af = ch['audioFiles']
-    units = [u for u in dialogue_units(ch['dialogue']['turns']) if re.search(r'\w', u['nl'])]
+    units = [u for u in dialogue_units(ch['dialogue']['turns']) if re.search(r'\w', u['nl'])] if ch['dialogue'] else []
     sents = [u['nl'] for u in units]
     opt = [i for i, u in enumerate(units) if u['narration']]
-    if af['dialoguePauses']:
+    if not units:
+        print(f'ch{n}: no dialogue text yet')
+    elif af['dialoguePauses']:
         run(f'ch{n}_dialogue', af['dialoguePauses'][0], sents, opt, 1.0)
     else:
         run(f'ch{n}_dialogue', [a for a in af['dialogue'] if 'dialoog.mp3' in a][0], sents, opt, 0.3)

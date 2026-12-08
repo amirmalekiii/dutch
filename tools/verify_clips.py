@@ -1,4 +1,4 @@
-"""ASR-check every clip against its expected sentence. usage: verify_clips.py RAW_JSON CLIPS_DIR"""
+"""ASR-check every clip against its expected sentence. usage: verify_clips.py RAW_JSON CLIPS_DIR [CH ...]"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from align import asr, sim
@@ -8,8 +8,11 @@ import re
 raw = json.load(open(sys.argv[1])); CL = sys.argv[2]
 ix = json.load(open(os.path.join(CL, 'index.json')))
 bad = 0
+ONLY = set(sys.argv[3:])
 for key, v in sorted(ix.items()):
     ch, kind, i = key.split('/'); i = int(i); c = raw[ch]
+    if ONLY and ch not in ONLY:
+        continue
     if kind == 'dialogue':
         units = [u for u in dialogue_units(c['dialogue']['turns']) if re.search(r'\w', u['nl'])]
         exp = units[i]['nl']

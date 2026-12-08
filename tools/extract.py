@@ -69,6 +69,8 @@ def parse_dialogue(path):
             turns.append({'sp': m.group(1).strip(), 'text': m.group(2).strip()})
         elif re.match(r'^\s{4,}\S', raw) and turns and turns[-1]['sp']:
             turns[-1]['text'] += ' ' + s.strip()
+        elif turns and turns[-1]['sp'] is None and not re.search(r'[.!?:)]$', turns[-1]['text']) and s.strip()[:1].islower():
+            turns[-1]['text'] += ' ' + s.strip()  # narration wrapped over two lines
         else:
             turns.append({'sp': None, 'text': s.strip()})  # narration / scene
     for t in turns:
@@ -77,11 +79,44 @@ def parse_dialogue(path):
 
 
 def parse_numbered_pairs(path):
-    items = []
-    for raw in pdftext(path).splitlines():
-        m = re.match(r'^\s*(\d{1,2})\s{2,}(.+?)\s{2,}(.+?)\s*$', raw)
+    """Numbered question | answer rows; handles wrapped lines and long questions by column position."""
+    lines = [l for l in pdftext(path).splitlines() if l.strip() and not FOOTER.search(l) and not re.match(r'^\s*Hoofdstuk\s+\d+', l)]
+    cols = []
+    for l in lines:
+        m = re.match(r'^(\s*\d{1,2}\s+)(.+?)(\s{2,})(\S.*)$', l)
         if m:
-            items.append({'n': int(m.group(1)), 'q': m.group(2).strip(), 'a': m.group(3).strip()})
+            cols.append(len(m.group(1)) + len(m.group(2)) + len(m.group(3)))
+    if not cols:
+        return []
+    acol = max(set(cols), key=cols.count)
+
+    def split(l):
+        k = acol
+        if k < len(l) and l[k - 1] != ' ' and l[k] != ' ':
+            back = max(l.rfind('? ', 0, k), l.rfind('. ', 0, k), l.rfind('! ', 0, k))
+            if back >= k - 14:
+                return l[:back + 1], l[back + 2:]
+            while k < len(l) and l[k] != ' ':
+                k += 1
+        return l[:k], l[k:]
+
+    def join(a, b):
+        if a.endswith('-') and not re.match(r'^(of|en)\b', b):
+            return a + b if b[:1].isupper() else a[:-1] + b   # boven- woning -> bovenwoning
+        return a + ' ' + b
+
+    items = []
+    for l in lines:
+        m = re.match(r'^\s*(\d{1,2})\s', l)
+        left, right = split(l)
+        if m:
+            q = re.sub(r'^\s*\d{1,2}\s+', '', left).strip()
+            items.append({'n': int(m.group(1)), 'q': q, 'a': right.strip()})
+        elif items:
+            if left.strip():
+                items[-1]['q'] = join(items[-1]['q'], left.strip())
+            if right.strip():
+                items[-1]['a'] = join(items[-1]['a'], right.strip())
     return items
 
 

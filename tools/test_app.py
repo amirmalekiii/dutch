@@ -105,6 +105,26 @@ try:
         ok('ch6 role-play turn', True)
         pg.goto('http://localhost:8765/#/sent/5/l'); time.sleep(0.5)
         ok('ch5 listening list', pg.locator('#view .card').count() >= 13, str(pg.locator('#view .card').count()))
+        # chapters 7+ (generic checks)
+        later = pg.evaluate("C.chapters.filter(c=>c.n>=7).map(c=>({n:c.n, d:c.dialogue.filter(id=>!C.s[id].n).length, sp:c.speakers, g:c.grammar, l:c.listening.length}))")
+        for c in later:
+            n = c['n']
+            pg.goto(f'http://localhost:8765/#/dlg/{n}'); pg.wait_for_selector('#lines .line')
+            cnt = pg.locator('#lines .line[data-s]').count()
+            ok(f'ch{n} dialogue lines', cnt == c['d'], f"{cnt}/{c['d']}")
+            pg.goto(f'http://localhost:8765/#/role/{n}'); pg.wait_for_selector('[data-sp]')
+            sp = c['sp'][1] if len(c['sp']) > 1 else c['sp'][0]
+            pg.locator(f'[data-sp="{sp}"]').click(); pg.wait_for_selector('#ck', timeout=90000); pg.click('#ck'); pg.wait_for_selector('#nx')
+            ok(f'ch{n} role-play turn', True, sp)
+            for gid in c['g']:
+                pg.goto(f'http://localhost:8765/#/gram/{gid}'); pg.wait_for_selector('#prac'); pg.click('#prac'); pg.wait_for_selector('.card .mode')
+            ok(f'ch{n} grammar opens', len(c['g']) >= 1, ','.join(c['g']))
+            pg.goto(f'http://localhost:8765/#/sent/{n}/l'); time.sleep(0.5)
+            ok(f'ch{n} listening list', pg.locator('#view .card').count() >= c['l'], f"{pg.locator('#view .card').count()}/{c['l']}")
+            pg.goto(f'http://localhost:8765/#/drill/{n}'); time.sleep(0.4)
+            ok(f'ch{n} drill page', len(pg.inner_text('#view')) > 30)
+        pg.goto(f'http://localhost:8765/#/dlg/{later[-1]["n"]}' if later else 'http://localhost:8765/#/dlg/6'); time.sleep(0.5)
+        pg.screenshot(path=f'{SHOTS}/20-last-dialogue.png')
         # offline reload
         ctx.set_offline(True)
         pg.goto('http://localhost:8765/#/dlg/2'); pg.wait_for_selector('#lines .line', timeout=20000)

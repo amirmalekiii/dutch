@@ -7,7 +7,12 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
     const old = (await caches.keys()).filter((k) => k !== VERSION);
+    let done = 0;
+    const report = async () => {
+      for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ type: 'progress', done, total: FILES.length });
+    };
     for (const f of FILES) {
+      if (++done % 20 === 0) report();
       if (/^(a|c)\//.test(f)) {
         let hit = await cache.match(f);
         for (const k of old) { if (hit) break; hit = await (await caches.open(k)).match(f); }
@@ -15,6 +20,7 @@ self.addEventListener('install', (e) => {
       }
       await cache.add(new Request(f, { cache: 'reload' }));
     }
+    await report();
   })());
 });
 
