@@ -23,9 +23,15 @@ def plan(ch, kind, prefix, name, pick=lambda i: i, keep=lambda i: True):
         del index[key]   # drop stale entries from an earlier cut
     src = os.path.join(SRC, d['audio'])
     res = d['result']
-    spans = [(r['start'], r['end']) if r else None for r in res]
+    spans = [(r['start'], r['end']) if r and not r.get('audio') else None for r in res]
     for i, r in enumerate(res):
         if not r or not keep(i):
+            continue
+        if r.get('audio'):   # sentence taken from another recording (manual fix)
+            cid = f'{prefix}{ch:02d}{pick(i):03d}'
+            start, end = max(0, r['start'] - 0.12), r['end'] + 0.2
+            jobs.append((os.path.join(SRC, r['audio']), start, end, os.path.join(OUT, cid + '.mp3')))
+            index[f'{ch}/{kind}/{pick(i)}'] = {'id': cid, 'dur': round(end - start, 2)}
             continue
         prev_end = max([s[1] for s in spans[:i] if s] or [0])
         nxt = [s[0] for s in spans[i + 1:] if s]
