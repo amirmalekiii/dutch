@@ -67,7 +67,7 @@ class Lexicon:
                         hit[q] = self.phrases[key]
         for i, w in enumerate(low):
             if hit[i] is None:
-                hit[i] = self.words.get(w)
+                hit[i] = self.words.get(w, self.phrases.get(w))   # hyphenated words normalise to two parts
         out, pos = [], 0
         for (s, e, t), h in zip(toks, hit):
             if s > pos:
@@ -91,6 +91,8 @@ def build(raw, chapters, extra):
             lex.add_book_entry(v['nl'], v['en'], n)
     for display, en, keys in extra:
         lex.add(display, en, 0, None, keys)
+    for v in raw.get('allVocab', []):          # whole-book list as a fallback for any word
+        lex.add_book_entry(v['nl'], v['en'], min(v['chs']))
     # word audio: attach to the entry whose key matches the file name
     for n in chapters:
         for w in raw[str(n)]['wordAudio']:

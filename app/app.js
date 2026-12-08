@@ -568,13 +568,14 @@ routes.dlg = (n) => {
 routes.role = (n) => {
   const ch = chapterOf(n); if (!ch) { location.hash = '#/home'; return; }
   setTitle(`Role-play · ${ch.n}`, `#/ch/${n}`);
-  const count = (sp) => ch.dialogue.filter((id) => C.s[id].sp === sp).length;
+  const count = (sp) => ch.dialogue.filter((id) => isMine(C.s[id], sp)).length;
   view.innerHTML = `<div class="card"><p>Choose who you are. The app plays the other people with the book's audio. When it's your turn, say your line out loud, then check.</p>
     <label class="row small"><input type="checkbox" id="hint" ${P.settings.roleHint ? 'checked' : ''}> Show the English of my line as a hint</label></div>
     <div class="list">${ch.speakers.map((sp) => `<button class="item" data-sp="${esc(sp)}"><span class="num">${esc(sp[0])}</span><span class="grow"><b>${esc(sp)}</b><br><span class="small muted">${count(sp)} lines</span></span></button>`).join('')}</div>`;
   $('#hint').onchange = () => { P.settings.roleHint = $('#hint').checked; saveP(); };
   $$('[data-sp]').forEach((b) => { b.onclick = () => rolePlay(ch, b.dataset.sp); });
 };
+const isMine = (s, me) => !!s.sp && (s.sp === me || s.sp.split(' en ').includes(me));
 async function rolePlay(ch, me) {
   stopAudio();
   const run = ++runId;
@@ -586,7 +587,7 @@ async function rolePlay(ch, me) {
     if (!alive()) return;
     const s = C.s[id];
     if (s.n) { add(`<div class="line narr">${esc(s.nl)}</div>`); continue; }
-    if (s.sp !== me) {
+    if (!isMine(s, me)) {
       const el = add(`<div class="line cur"><div class="txt"><div class="sp">${esc(s.sp)}</div>${nlHTML(id)}</div>${playBtn(id)}</div>`);
       await playS(id); el.classList.remove('cur'); await sleep(250);
       continue;

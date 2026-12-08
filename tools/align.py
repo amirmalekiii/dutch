@@ -53,7 +53,7 @@ def sim(a, b):
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-def align(audio, sentences, optional=(), noise=-35, min_sil=1.0, max_k=3, max_l=8, max_gap=1.6):
+def align(audio, sentences, optional=(), noise=-35, min_sil=1.0, max_k=3, max_l=8, max_gap=1.2):
     segs = speech_segments(audio, noise, min_sil)
     texts = [asr(audio, s, e) for s, e in segs]
     N, M = len(sentences), len(segs)

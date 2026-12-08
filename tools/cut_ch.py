@@ -48,7 +48,7 @@ for n in sys.argv[4:]:
         run(f'ch{n}_drillsQ', af['drillsQ'][0], qs, (), 1.0)
     if af['drillsQA']:
         qa = [x for d in ch['drills'] for x in (d['q'], d['a'])]
-        run(f'ch{n}_drillsQA', af['drillsQA'][0], qa, (), 0.5)
+        run(f'ch{n}_drillsQA', af['drillsQA'][0], qa, (), 0.5 if int(n) < 3 else 0.3)
     if ch['listening']:
         if af['listeningPauses']:
             run(f'ch{n}_listening', af['listeningPauses'][0], ch['listening'], (), 1.0)

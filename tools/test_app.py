@@ -87,6 +87,16 @@ try:
             pg.goto(f'http://localhost:8765/#/{r}'); time.sleep(0.4)
             ok(f'page {r}', len(pg.inner_text('#view')) > 30)
         pg.goto('http://localhost:8765/#/ch/1'); time.sleep(0.3); pg.screenshot(path=f'{SHOTS}/11-chapter.png')
+        # chapters 3-4
+        pg.goto('http://localhost:8765/#/dlg/4'); pg.wait_for_selector('#lines .line')
+        ok('dialogue lines ch4', pg.locator('#lines .line[data-s]').count() > 45, str(pg.locator('#lines .line[data-s]').count()))
+        pg.goto('http://localhost:8765/#/role/3'); pg.wait_for_selector('[data-sp]')
+        sps = [pg.locator('[data-sp]').nth(i).get_attribute('data-sp') for i in range(pg.locator('[data-sp]').count())]
+        ok('ch3 roles split', 'Andres' in sps and not any(' en ' in x for x in sps), str(sps))
+        pg.locator('[data-sp="Andres"]').click(); pg.wait_for_selector('#ck', timeout=60000); pg.click('#ck'); pg.wait_for_selector('#nx')
+        ok('ch3 role-play turn', True)
+        pg.goto('http://localhost:8765/#/gram/g04-dayparts'); pg.wait_for_selector('#prac'); pg.click('#prac'); pg.wait_for_selector('.card .mode')
+        ok('ch4 grammar opens', pg.locator('.card .mode').count() == 1)
         # offline reload
         ctx.set_offline(True)
         pg.goto('http://localhost:8765/#/dlg/2'); pg.wait_for_selector('#lines .line', timeout=20000)

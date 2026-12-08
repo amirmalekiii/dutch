@@ -8,6 +8,7 @@ import docx
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 CHAPTERS = [int(c) for c in sys.argv[3:]]
+OVERRIDE = os.environ.get('NIG_OVERRIDE', '')  # folder with dialogue_chNN.txt for chapters without a dialogue PDF
 
 FOOTER = re.compile(r'Nederlands in gang ©|^\s*\d+/\d+\s*$|markeringen uitspraak')
 SPEAKER = re.compile(r'^([A-Z][\w\s.\'-]{0,24}?):\s{2,}(.*)$')
@@ -51,7 +52,7 @@ def split_sentences(text):
 
 
 def parse_dialogue(path):
-    lines = pdftext(path).splitlines()
+    lines = (open(path, encoding='utf-8').read() if path.endswith('.txt') else pdftext(path)).splitlines()
     turns, header_done = [], False
     title = None
     for raw in lines:
@@ -82,6 +83,22 @@ def parse_numbered_pairs(path):
         if m:
             items.append({'n': int(m.group(1)), 'q': m.group(2).strip(), 'a': m.group(3).strip()})
     return items
+
+
+def parse_listening(path):
+    """Returns (sentences, speakers). Uses the dialogue parser when the text has 'Name:  ...' turns."""
+    txt = pdftext(path)
+    if len(re.findall(r'^[A-Z][\w.-]{0,20}:\s{2,}', txt, re.M)) >= 2:
+        d = parse_dialogue(path)
+        sents, sps = [], []
+        for t in d['turns']:
+            if not t['sp']:
+                continue
+            for x in t['sentences']:
+                sents.append(x); sps.append(t['sp'])
+        return sents, sps
+    s = parse_plain_text(path)
+    return s, [None] * len(s)
 
 
 def parse_plain_text(path):
@@ -127,11 +144,14 @@ data = {}
 for n in CHAPTERS:
     ch = {'n': n}
     dl = [p for p in find(n, '*markeringen*.pdf') if re.search(rf'h{n}-dialoog', p)]
+    ov = os.path.join(OVERRIDE, f'dialogue_ch{n:02d}.txt') if OVERRIDE else ''
+    if not dl and ov and os.path.exists(ov):
+        dl = [ov]
     ch['dialogue'] = parse_dialogue(dl[0]) if dl else None
     dr = find(n, '*drills*.pdf')
     ch['drills'] = parse_numbered_pairs(dr[0]) if dr else []
     il = find(n, '*intensief*.pdf')
-    ch['listening'] = parse_plain_text(il[0]) if il else []
+    ch['listening'], ch['listeningSp'] = parse_listening(il[0]) if il else ([], [])
     vc = find(n, '*vocabulaire_per_blok_-_nl-eng.docx')
     ch['vocab'] = parse_vocab(vc[0]) if vc else []
     ch['wordAudio'] = word_audio(n)
@@ -141,8 +161,22 @@ for n in CHAPTERS:
         'listening': '*intensief-luisteren.mp3', 'listeningPauses': '*intensief-luisteren-pauzes.mp3'}.items()}
     data[n] = ch
 
+allv = glob.glob(os.path.join(SRC, 'bijlagen', '**', '*vocabulaire_totaal_alfabetisch_-_nl-eng.docx'), recursive=True)
+if allv:
+    rows = []
+    for t in docx.Document(allv[0]).tables:
+        for r in t.rows:
+            c = [x.text.strip() for x in r.cells]
+            m = re.match(r'^(.*?)\s+(\d{1,2}(?:\s*,\s*\d{1,2})*)\s*$', c[0])
+            if len(c) >= 2 and m and c[1]:
+                rows.append({'nl': m.group(1), 'en': re.sub(r'\s+\d{1,2}\b', '', c[1]).strip(),
+                             'chs': [int(x) for x in re.findall(r'\d+', m.group(2))]})
+    data['allVocab'] = rows
 json.dump(data, open(OUT, 'w'), ensure_ascii=False, indent=1)
 for n, ch in data.items():
+    if n == 'allVocab':
+        print('whole-book word list:', len(ch), 'entries')
+        continue
     d = ch['dialogue']
     ns = sum(len(t['sentences']) for t in d['turns'] if t['sp']) if d else 0
     print(f"ch{n}: dialogue turns={len(d['turns']) if d else 0} sentences={ns} | drills={len(ch['drills'])} | "

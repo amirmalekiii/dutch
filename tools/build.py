@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import hashes
 
 SRC, WORK, CONTENT, APP, DIST = sys.argv[1:6]
 CHAPTERS = [int(c) for c in sys.argv[6:]]
-APP_VERSION = '1.0.0'
+APP_VERSION = '1.1.0'
 TITLES = {1: ('In de cursus Nederlands', 'In the Dutch course'), 2: ('In de kantine', 'In the canteen'),
           3: ('In het café', 'In the café'), 4: ('Op straat', 'In the street'), 5: ('Op de markt', 'At the market'),
           6: ('In een restaurant', 'In a restaurant'), 7: ('In een kledingwinkel', 'In a clothes shop'),
@@ -143,12 +143,13 @@ for n in CHAPTERS:
         q = add_sentence(f'c{n}q{i}', d['q'], n, 'q', aud=clip_audio(f'{n}/q/{i}'))
         a = add_sentence(f'c{n}a{i}', d['a'], n, 'a', aud=clip_audio(f'{n}/a/{i}'))
         drills.append([q, a])
-    lis = [add_sentence(f'c{n}l{i}', t, n, 'l', aud=clip_audio(f'{n}/listening/{i}')) for i, t in enumerate(c['listening'])]
+    lsp = c.get('listeningSp') or [None] * len(c['listening'])
+    lis = [add_sentence(f'c{n}l{i}', t, n, 'l', sp=lsp[i], aud=clip_audio(f'{n}/listening/{i}')) for i, t in enumerate(c['listening'])]
     speakers = []
     for sid in dlg:
-        sp = S[sid].get('sp')
-        if sp and sp not in speakers:
-            speakers.append(sp)
+        for sp in (S[sid].get('sp') or '').split(' en '):   # "Susy en Andres" -> both
+            if sp and sp not in speakers:
+                speakers.append(sp)
     chapters.append({'n': n, 'title': TITLES[n][0], 'en': TITLES[n][1], 'dialogueTitle': c['dialogue']['title'],
                      'dialogue': dlg, 'speakers': speakers, 'drills': drills, 'listening': lis,
                      'grammar': [g['id'] for g in GRAMMAR if g['ch'] == n]})
