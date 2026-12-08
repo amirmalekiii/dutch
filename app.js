@@ -237,7 +237,7 @@ routes.home = () => {
   setTitle('Dutch');
   const pl = todayPlan();
   const st = streak();
-  let h = pendingReg ? `<div class="card row"><div class="grow">A new version is ready.</div><button class="primary" id="restart">Restart</button></div>` : '';
+  let h = pendingReg ? `<div class="card row"><div class="grow">A new version is downloaded. It starts next time you open the app, or now:</div><button class="primary" id="restart">Restart</button></div>` : '';
   h += `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Today</h2>${st ? `<span class="chip warn">🔥 ${st} day${st > 1 ? 's' : ''}</span>` : ''}</div>
     <div class="stats"><div><b>${pl.due.length}</b><span>review</span></div><div><b>${pl.fresh.length}</b><span>new</span></div>
     <div><b>${pl.gram.length}</b><span>grammar</span></div><div><b>${pl.conv.length}</b><span>Q&amp;A</span></div></div>
@@ -249,7 +249,7 @@ routes.home = () => {
   h += `</div><p class="small muted center">More chapters will be added step by step.</p>`;
   view.innerHTML = h;
   $('#go').onclick = () => { location.hash = '#/today'; };
-  if (pendingReg) $('#restart').onclick = () => { if (pendingReg.waiting) pendingReg.waiting.postMessage('skip'); else location.reload(); };
+  if (pendingReg) $('#restart').onclick = () => { sessionStorage.setItem('nl.updating', '1'); if (pendingReg.waiting) pendingReg.waiting.postMessage('skip'); else location.reload(); };
 };
 
 /* ------------------------------------------------------------------ today */
@@ -685,18 +685,51 @@ routes.settings = () => {
 function netChip(t, cls) { const n = $('#net'); n.textContent = t; n.className = 'chip ' + (cls || ''); }
 function registerSW() {
   if (!('serviceWorker' in navigator)) { netChip('online only', 'warn'); return; }
-  netChip('saving offline…', 'warn');
+  const first = !navigator.serviceWorker.controller;
+  netChip(first ? 'saving offline…' : 'offline ✓', first ? 'warn' : 'ok');
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.type === 'progress' && d.total) {
+      const pct = Math.min(100, Math.round((d.done / d.total) * 100));
+      netChip(pct < 100 ? `${first ? 'saving offline' : 'downloading update'} ${pct}%` : (first ? 'offline ✓' : 'update ready'), pct < 100 ? 'warn' : 'ok');
+    }
+  });
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { pendingReg = reg; toast('Update ready – tap Restart on Home'); if (location.hash.startsWith('#/home') || !location.hash) route(); } });
+    const watch = (w) => w && w.addEventListener('statechange', () => {
+      if (w.state === 'installed' && navigator.serviceWorker.controller) {
+        pendingReg = reg; netChip('update ready', 'ok');
+        toast('New version downloaded. It starts next time you open the app.');
+        if (location.hash.startsWith('#/home') || !location.hash) route();
+      }
+    });
     reg.addEventListener('updatefound', () => watch(reg.installing));
     if (reg.waiting && navigator.serviceWorker.controller) pendingReg = reg;
+    if (navigator.onLine) reg.update().catch(() => {});
+    setInterval(() => { if (navigator.onLine) reg.update().catch(() => {}); }, 30 * 60 * 1000);
   }).catch(() => netChip('online only', 'warn'));
-  navigator.serviceWorker.ready.then(() => netChip('offline ✓', 'ok'));
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (pendingReg && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.ready.then(() => { if (!pendingReg) netChip('offline ✓', 'ok'); });
+}
+let reloading = false;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!reloading && (pendingReg || sessionStorage.getItem('nl.updating'))) { reloading = true; location.reload(); }
+  });
+}
+// A version that finished downloading earlier is switched on as soon as the app opens.
+async function applyWaitingUpdate() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg || !reg.waiting) return false;
+  sessionStorage.setItem('nl.updating', '1');
+  reg.waiting.postMessage('skip');
+  return true;
 }
 async function boot() {
   loadP();
+  try {
+    if (await applyWaitingUpdate()) { view.innerHTML = '<div class="card center">Updating…</div>'; setTimeout(() => location.reload(), 4000); return; }
+  } catch (e) { /* keep going with the current version */ }
+  if (sessionStorage.getItem('nl.updating')) { sessionStorage.removeItem('nl.updating'); setTimeout(() => toast('Updated ✓'), 800); }
   try { META = await (await fetch('meta.json', { cache: 'no-cache' })).json(); }
   catch (e) { view.innerHTML = '<div class="card">Could not load the app. Open it once with internet.</div>'; return; }
   const k = LS.get('nl.k', null);
