@@ -16,7 +16,8 @@ def run(name, audio_rel, sentences, optional=(), min_sil=1.0):
     if not audio_rel or not sentences:
         return
     t0 = time.time()
-    res, segs, texts = align(os.path.join(SRC, audio_rel), sentences, set(optional), -35, min_sil)
+    res, segs, texts = align(os.path.join(SRC, audio_rel), sentences, set(optional), -35, min_sil,
+                             pauses='pauzes' in audio_rel)
     json.dump({'audio': audio_rel, 'sentences': sentences, 'result': res, 'segments': segs, 'asr': texts},
               open(os.path.join(OUT, name + '.json'), 'w'), ensure_ascii=False, indent=1)
     found = sum(1 for r in res if r)

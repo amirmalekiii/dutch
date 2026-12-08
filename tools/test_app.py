@@ -97,6 +97,14 @@ try:
         ok('ch3 role-play turn', True)
         pg.goto('http://localhost:8765/#/gram/g04-dayparts'); pg.wait_for_selector('#prac'); pg.click('#prac'); pg.wait_for_selector('.card .mode')
         ok('ch4 grammar opens', pg.locator('.card .mode').count() == 1)
+        # chapters 5-6
+        pg.goto('http://localhost:8765/#/dlg/6'); pg.wait_for_selector('#lines .line')
+        ok('dialogue lines ch6', pg.locator('#lines .line[data-s]').count() > 45, str(pg.locator('#lines .line[data-s]').count()))
+        pg.goto('http://localhost:8765/#/role/6'); pg.wait_for_selector('[data-sp]')
+        pg.locator('[data-sp="Christine"]').click(); pg.wait_for_selector('#ck', timeout=60000); pg.click('#ck'); pg.wait_for_selector('#nx')
+        ok('ch6 role-play turn', True)
+        pg.goto('http://localhost:8765/#/sent/5/l'); time.sleep(0.5)
+        ok('ch5 listening list', pg.locator('#view .card').count() >= 13, str(pg.locator('#view .card').count()))
         # offline reload
         ctx.set_offline(True)
         pg.goto('http://localhost:8765/#/dlg/2'); pg.wait_for_selector('#lines .line', timeout=20000)

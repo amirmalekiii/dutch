@@ -67,7 +67,7 @@ def parse_dialogue(path):
         m = SPEAKER.match(s.strip())
         if m:
             turns.append({'sp': m.group(1).strip(), 'text': m.group(2).strip()})
-        elif raw.startswith(' ' * 8) and turns and turns[-1]['sp']:
+        elif re.match(r'^\s{4,}\S', raw) and turns and turns[-1]['sp']:
             turns[-1]['text'] += ' ' + s.strip()
         else:
             turns.append({'sp': None, 'text': s.strip()})  # narration / scene

@@ -33,12 +33,27 @@ def plan(ch, kind, prefix, name, pick=lambda i: i, keep=lambda i: True):
         end = min(r['end'] + pad_out, (r['end'] + next_start) / 2 if next_start < r['end'] + pad_out else 1e9)
         k = pick(i)
         cid = f'{prefix}{ch:02d}{k:03d}'
+        parts = r.get('parts') or []
+        if len(parts) > 1 and any(parts[q + 1][0] - parts[q][1] > 1.2 for q in range(len(parts) - 1)):
+            # chunked long sentence (pause version): join the speech parts with short gaps
+            spans = [(max(0, a - 0.08), b + 0.12) for a, b in parts]
+            jobs.append((src, spans, None, os.path.join(OUT, cid + '.mp3')))
+            index[f'{ch}/{kind}/{k}'] = {'id': cid, 'dur': round(sum(b - a for a, b in spans) + 0.35 * (len(spans) - 1), 2)}
+            continue
         jobs.append((src, max(0, start), end, os.path.join(OUT, cid + '.mp3')))
         index[f'{ch}/{kind}/{k}'] = {'id': cid, 'dur': round(end - start, 2)}
 
 
 def cut(job):
     src, start, end, out = job
+    if end is None:   # list of spans to join
+        n = len(start)
+        flt = ';'.join(f'[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,'
+                       f'afade=t=out:st={max(0, b - a - 0.05):.3f}:d=0.05,apad=pad_dur=0.35[p{q}]' for q, (a, b) in enumerate(start))
+        flt += ';' + ''.join(f'[p{q}]' for q in range(n)) + f'concat=n={n}:v=0:a=1[out]'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-filter_complex', flt, '-map', '[out]',
+                        '-ac', '1', '-ar', '24000', '-b:a', '48k', out], check=True)
+        return
     dur = end - start
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{start:.3f}', '-to', f'{end:.3f}', '-i', src,
                     '-af', f'afade=t=in:d=0.02,afade=t=out:st={max(0, dur - 0.05):.3f}:d=0.05',
