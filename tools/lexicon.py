@@ -6,7 +6,8 @@ import re, os
 from textclean import norm
 
 ARTICLES = ('de ', 'het ', "'t ")
-WORD = re.compile(r"[A-Za-zÀ-ÿ’']+(?:-[A-Za-zÀ-ÿ]+)*|\d+(?:[.,:-]\d+)*")
+# words may contain an apostrophe (zo’n, wc’s, ’s avonds) but a closing quote after a word is not part of it
+WORD = re.compile(r"(?:[’'][A-Za-zÀ-ÿ]+|[A-Za-zÀ-ÿ]+)(?:[’'][A-Za-zÀ-ÿ]+)*(?:-[A-Za-zÀ-ÿ]+)*|\d+(?:[.,:-]\d+)*")
 
 
 def strip_article(s):
