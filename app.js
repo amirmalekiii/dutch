@@ -237,7 +237,7 @@ routes.home = () => {
   setTitle('Dutch');
   const pl = todayPlan();
   const st = streak();
-  let h = pendingReg ? `<div class="card row"><div class="grow">A new version is downloaded. It starts next time you open the app, or now:</div><button class="primary" id="restart">Restart</button></div>` : '';
+  let h = pendingReg ? `<div class="card row"><div class="grow">A new version is ready.</div><button class="primary" id="restart">Restart</button></div>` : '';
   h += `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Today</h2>${st ? `<span class="chip warn">🔥 ${st} day${st > 1 ? 's' : ''}</span>` : ''}</div>
     <div class="stats"><div><b>${pl.due.length}</b><span>review</span></div><div><b>${pl.fresh.length}</b><span>new</span></div>
     <div><b>${pl.gram.length}</b><span>grammar</span></div><div><b>${pl.conv.length}</b><span>Q&amp;A</span></div></div>
@@ -698,8 +698,7 @@ function registerSW() {
     const watch = (w) => w && w.addEventListener('statechange', () => {
       if (w.state === 'installed' && navigator.serviceWorker.controller) {
         pendingReg = reg; netChip('update ready', 'ok');
-        toast('New version downloaded. It starts next time you open the app.');
-        if (location.hash.startsWith('#/home') || !location.hash) route();
+        toast('New version downloaded – restarting…');
       }
     });
     reg.addEventListener('updatefound', () => watch(reg.installing));
@@ -711,8 +710,11 @@ function registerSW() {
 }
 let reloading = false;
 if ('serviceWorker' in navigator) {
+  // A new version took over this page: reload so the page runs the new version too.
+  // (The very first install also takes over the page, but then nothing needs reloading.)
+  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!reloading && (pendingReg || sessionStorage.getItem('nl.updating'))) { reloading = true; location.reload(); }
+    if (!reloading && (hadController || pendingReg || sessionStorage.getItem('nl.updating'))) { reloading = true; location.reload(); }
   });
 }
 // A version that finished downloading earlier is switched on as soon as the app opens.
@@ -729,9 +731,14 @@ async function boot() {
   try {
     if (await applyWaitingUpdate()) { view.innerHTML = '<div class="card center">Updating…</div>'; setTimeout(() => location.reload(), 4000); return; }
   } catch (e) { /* keep going with the current version */ }
-  if (sessionStorage.getItem('nl.updating')) { sessionStorage.removeItem('nl.updating'); setTimeout(() => toast('Updated ✓'), 800); }
+  sessionStorage.removeItem('nl.updating');
   try { META = await (await fetch('meta.json', { cache: 'no-cache' })).json(); }
   catch (e) { view.innerHTML = '<div class="card">Could not load the app. Open it once with internet.</div>'; return; }
+  const lastV = LS.get('nl.ver', null);
+  if (lastV !== META.v) {
+    if (lastV || Object.keys(P.cards || {}).length) setTimeout(() => toast(`Updated to version ${META.v} ✓`), 800);
+    LS.set('nl.ver', META.v);
+  }
   const k = LS.get('nl.k', null);
   if (k) { try { await useBits(b64dec(k)); await loadContent(); } catch (e) { C = null; KEY = null; } }
   route();
